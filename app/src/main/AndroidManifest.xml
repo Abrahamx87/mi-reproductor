@@ -30,6 +30,34 @@
             </intent-filter>
         </activity>
 
+        <!-- Opsound como selector: aparece junto a «Archivos» cuando una página o app pide elegir un audio -->
+        <activity
+            android:name=".PickerActivity"
+            android:exported="true"
+            android:label="Opsound"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.GET_CONTENT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.OPENABLE" />
+                <data android:mimeType="audio/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.PICK" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="audio/*" />
+            </intent-filter>
+        </activity>
+
+        <!-- Entrega las canciones elegidas sin copiarlas (solo lectura, solo a quien las pidió) -->
+        <provider
+            android:name=".AudioShareProvider"
+            android:authorities="${applicationId}.audio"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
         <service
             android:name=".PlaybackService"
             android:exported="true"
