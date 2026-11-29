@@ -103,7 +103,9 @@ class PickerActivity : ComponentActivity() {
         }
         val uris = canciones.map { AudioShareProvider.uriDe(this, it) }
         val resultado = Intent().apply {
-            data = uris.first()
+            // Una: va en `data`. Varias: SOLO en `clipData`; si también se pone `data`, Chrome toma nada más esa
+            // (29 nov: Abraham eligió 7 y a la página llegó 1).
+            if (uris.size == 1) data = uris.first()
             clipData = ClipData.newRawUri(null, uris.first()).also { clip ->
                 uris.drop(1).forEach { clip.addItem(ClipData.Item(it)) }
             }
