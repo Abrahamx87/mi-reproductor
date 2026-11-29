@@ -42,9 +42,7 @@ object CustomCovers {
             retriever.setDataSource(target.path)
             val frame = retriever.getFrameAtTime(500_000) ?: retriever.frameAtTime
             if (frame != null) {
-                val side = minOf(frame.width, frame.height)
-                val square = Bitmap.createBitmap(frame, (frame.width - side) / 2, (frame.height - side) / 2, side, side)
-                File(dir, "$songId.jpg").outputStream().use { square.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+                File(dir, "$songId.jpg").outputStream().use { frame(frame).compress(Bitmap.CompressFormat.JPEG, 90, it) }
             }
         } finally {
             retriever.release()
@@ -64,12 +62,27 @@ object CustomCovers {
                 decoder.setTargetSize((info.size.width * scale).toInt(), (info.size.height * scale).toInt())
             }
         }
-        val side = minOf(bitmap.width, bitmap.height)
-        val square = Bitmap.createBitmap(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side)
+        val framed = frame(bitmap)
         val target = File(dir, "$songId.jpg")
-        target.outputStream().use { square.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+        target.outputStream().use { framed.compress(Bitmap.CompressFormat.JPEG, 92, it) }
         File(dir, "$songId.mp4").delete() // una imagen nueva reemplaza al video
         version++
+    }
+
+    /**
+     * Respeta el formato de la imagen: si es ancha (como una miniatura de YouTube) se deja en 16:9;
+     * si no, se recorta en cuadrado 1:1. Siempre desde el centro, sin deformar.
+     */
+    fun frame(src: Bitmap): Bitmap {
+        val ratio = src.width.toFloat() / src.height
+        return if (ratio >= 1.45f) {
+            val h = minOf(src.height, src.width * 9 / 16)
+            val w = minOf(src.width, h * 16 / 9)
+            Bitmap.createBitmap(src, (src.width - w) / 2, (src.height - h) / 2, w, h)
+        } else {
+            val side = minOf(src.width, src.height)
+            Bitmap.createBitmap(src, (src.width - side) / 2, (src.height - side) / 2, side, side)
+        }
     }
 
     /** Portadas que vienen incluidas en Opsound (carpeta assets/covers). */

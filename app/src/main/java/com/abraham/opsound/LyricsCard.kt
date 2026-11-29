@@ -124,7 +124,10 @@ object LyricsCard {
         if (soft != null) {
             c.save()
             c.clipPath(Path().apply { addRoundRect(coverRect, 20f, 20f, Path.Direction.CW) })
-            c.drawBitmap(soft, null, coverRect, Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
+            // Recorte centrado en cuadrado (las portadas 16:9 no se deforman).
+            val side = minOf(soft.width, soft.height)
+            val src = android.graphics.Rect((soft.width - side) / 2, (soft.height - side) / 2, (soft.width + side) / 2, (soft.height + side) / 2)
+            c.drawBitmap(soft, src, coverRect, Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
             c.restore()
         } else {
             c.drawRoundRect(coverRect, 20f, 20f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ColorUtils.setAlphaComponent(textColor, 40) })

@@ -363,6 +363,11 @@ fun CoverChooserDialog(
                 }
                 HorizontalDivider(Modifier.padding(vertical = 16.dp), color = Color.White.copy(alpha = 0.08f))
                 IconOption(Icons.Rounded.PhotoLibrary, "Importar de galería") { onGallery() }
+                Text(
+                    "Se respeta su formato: cuadrada 1:1 o panorámica 16:9 (como las miniaturas de YouTube).",
+                    fontSize = 12.sp,
+                    color = Color.White.copy(alpha = 0.55f),
+                )
                 IconOption(Icons.Rounded.Movie, "Portada en video (animada)") { onVideo() }
                 Text(
                     "Usa un video corto (5 a 15 s); se repite en bucle y sin sonido.",

@@ -7,6 +7,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.draw.shadow
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -293,14 +296,24 @@ fun NowPlayingScreen(
                     menu()
                 }
 
-                Spacer(Modifier.height(34.dp))
+                // Espacio flexible: con portada panorámica, todo el bloque queda centrado en la pantalla.
+                Spacer(Modifier.heightIn(min = 34.dp).weight(1f))
 
+                // La portada respeta su formato: cuadrada 1:1 o panorámica 16:9 (miniatura de YouTube).
+                val ratio by animateFloatAsState(
+                    if (isWideCover(cover)) 16f / 9f else 1f,
+                    tween(450, easing = FastOutSlowInEasing),
+                    label = "formato-portada",
+                )
                 CoverArt(
                     cover = cover,
                     videoFile = videoCover,
                     style = CoverAnimation.resolve(CoverAnimation.from(coverAnimation), song?.id ?: 0L),
                     isPlaying = playback.isPlaying,
-                    modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(ratio)
+                        .shadow(28.dp, RoundedCornerShape(12.dp), ambientColor = Color.Black, spotColor = Color.Black),
                     onTap = onPlayPause,
                     onSwipeLeft = onNext,
                     onSwipeRight = onPrevious,
@@ -344,7 +357,7 @@ fun NowPlayingScreen(
                 ) {
                     Box(
                         Modifier
-                            .size(52.dp)
+                            .size(width = if (isWideCover(cover)) 92.dp else 52.dp, height = 52.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .background(Color.White.copy(alpha = 0.08f))
                             .clickable { showLyrics = false },
@@ -573,3 +586,7 @@ private fun SquarePauseIcon(modifier: Modifier = Modifier) {
         drawRoundRect(Color.White, Offset(left + barW + gap, top), Size(barW, barH), r)
     }
 }
+
+/** ¿La portada es panorámica (como una miniatura de YouTube)? */
+fun isWideCover(cover: ImageBitmap?): Boolean =
+    cover != null && cover.height > 0 && cover.width.toFloat() / cover.height > 1.3f
