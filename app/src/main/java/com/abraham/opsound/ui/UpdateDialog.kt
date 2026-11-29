@@ -38,6 +38,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private const val BROWSER_DOWNLOAD = "https://github.com/Abrahamx87/mi-reproductor/releases/latest/download/Opsound.apk"
+
 private sealed interface UpdateState {
     data object Hidden : UpdateState
     data class Available(val info: UpdateInfo) : UpdateState
@@ -140,6 +142,11 @@ fun UpdateDialog() {
                 }
             },
             confirmButton = { },
+            dismissButton = {
+                TextButton(onClick = {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(BROWSER_DOWNLOAD)))
+                }) { Text("Usar navegador") }
+            },
         )
 
         UpdateState.Installing -> AlertDialog(
@@ -154,7 +161,12 @@ fun UpdateDialog() {
             title = { Text("No se pudo actualizar") },
             text = { Text(s.message) },
             confirmButton = { TextButton(onClick = { startUpdate(s.info) }) { Text("Reintentar", color = Accent) } },
-            dismissButton = { TextButton(onClick = { state = UpdateState.Hidden }) { Text("Cerrar") } },
+            dismissButton = {
+                TextButton(onClick = {
+                    state = UpdateState.Hidden
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(BROWSER_DOWNLOAD)))
+                }) { Text("Usar navegador") }
+            },
         )
     }
 }

@@ -50,6 +50,19 @@ jobs:
           name: Opsound
           path: Opsound.apk
 
+      # Copia del APK en la rama "apk" para descargarlo rápido desde jsDelivr (CDN mundial).
+      - name: Subir espejo rápido
+        if: github.event_name != 'pull_request'
+        run: |
+          mkdir espejo && cp Opsound.apk espejo/ && cd espejo
+          git init -q -b apk
+          git add Opsound.apk
+          git -c user.name="Opsound" -c user.email="opsound@users.noreply.github.com" commit -qm "APK v1.0.${{ github.run_number }}"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" apk
+          echo "ESPEJO_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          # Calentamos el CDN para que la primera descarga ya sea rápida.
+          curl -s -o /dev/null "https://cdn.jsdelivr.net/gh/${{ github.repository }}@$(git rev-parse HEAD)/Opsound.apk" || true
+
       - name: Publicar versión
         if: github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
@@ -57,5 +70,8 @@ jobs:
           tag_name: v1.0.${{ github.run_number }}
           name: Opsound v1.0.${{ github.run_number }}
           files: Opsound.apk
-          body: ${{ github.event.head_commit.message }}
+          body: |
+            ${{ github.event.head_commit.message }}
+
+            <!-- espejo:${{ env.ESPEJO_SHA }} -->
           make_latest: true

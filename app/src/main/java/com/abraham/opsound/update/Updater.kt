@@ -16,6 +16,8 @@ data class UpdateInfo(
     val notes: String,
     val apkUrl: String,
     val sizeBytes: Long,
+    /** Copia rápida del mismo APK en jsDelivr (si existe). */
+    val mirrorUrl: String? = null,
 )
 
 object Updater {
@@ -56,12 +58,15 @@ object Updater {
             for (i in 0 until assets.length()) {
                 val asset = assets.getJSONObject(i)
                 if (asset.optString("name").endsWith(".apk")) {
+                    val body = json.optString("body")
+                    val sha = Regex("""<!--\s*espejo:([0-9a-f]{40})\s*-->""").find(body)?.groupValues?.get(1)
                     return UpdateInfo(
                         versionCode = code,
                         versionName = tag.removePrefix("v"),
-                        notes = json.optString("body").trim(),
+                        notes = body.replace(Regex("<!--.*?-->", RegexOption.DOT_MATCHES_ALL), "").trim(),
                         apkUrl = asset.getString("browser_download_url"),
                         sizeBytes = asset.optLong("size"),
+                        mirrorUrl = sha?.let { "https://cdn.jsdelivr.net/gh/Abrahamx87/mi-reproductor@$it/Opsound.apk" },
                     )
                 }
             }
@@ -71,34 +76,69 @@ object Updater {
         }
     }
 
-    /** Descarga el APK a la memoria interna de la app, avisando el progreso (0..1). */
+    private class SlowDownload : Exception()
+
+    /**
+     * Descarga el APK a la memoria interna de la app, avisando el progreso (0..1).
+     * Primero intenta el servidor rápido (jsDelivr); si va lento o falla, cambia solo a GitHub.
+     */
     fun download(context: Context, info: UpdateInfo, onProgress: (Float) -> Unit): File {
         val file = File(context.cacheDir, "opsound-update.apk")
-        val conn = (URL(info.apkUrl).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 15_000
-            readTimeout = 30_000
+        val urls = listOfNotNull(info.mirrorUrl, info.apkUrl)
+        var lastError: Exception? = null
+        urls.forEachIndexed { i, url ->
+            try {
+                downloadFrom(url, file, info.sizeBytes, abortIfSlow = i < urls.lastIndex, onProgress = onProgress)
+                return file
+            } catch (e: SlowDownload) {
+                onProgress(0f) // va lento: probamos el otro servidor
+            } catch (e: Exception) {
+                lastError = e
+                onProgress(0f)
+            }
+        }
+        throw lastError ?: IllegalStateException("No se pudo descargar la actualización")
+    }
+
+    private fun downloadFrom(url: String, file: File, expectedSize: Long, abortIfSlow: Boolean, onProgress: (Float) -> Unit) {
+        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 10_000
+            readTimeout = 20_000
             instanceFollowRedirects = true
+            useCaches = false
+            setRequestProperty("User-Agent", "Opsound")
         }
         try {
             if (conn.responseCode !in 200..299) error("Error ${conn.responseCode} al descargar")
-            val total = conn.contentLengthLong.takeIf { it > 0 } ?: info.sizeBytes
+            val total = conn.contentLengthLong.takeIf { it > 0 } ?: expectedSize
+            val started = System.nanoTime()
+            var lastReport = 0L
             conn.inputStream.use { input ->
-                file.outputStream().use { output ->
-                    val buffer = ByteArray(64 * 1024)
+                file.outputStream().buffered(256 * 1024).use { output ->
+                    val buffer = ByteArray(128 * 1024)
                     var done = 0L
                     while (true) {
                         val read = input.read(buffer)
                         if (read < 0) break
                         output.write(buffer, 0, read)
                         done += read
-                        if (total > 0) onProgress((done.toFloat() / total).coerceIn(0f, 1f))
+                        val now = System.nanoTime()
+                        // Avisamos el progreso como mucho 20 veces por segundo (no satura la pantalla).
+                        if (total > 0 && now - lastReport > 50_000_000L) {
+                            onProgress((done.toFloat() / total).coerceIn(0f, 1f))
+                            lastReport = now
+                        }
+                        // Si después de 4 s va a menos de ~120 KB/s, este servidor está lento.
+                        val elapsed = (now - started) / 1_000_000_000.0
+                        if (abortIfSlow && elapsed > 4 && done / elapsed < 120_000) throw SlowDownload()
                     }
+                    if (expectedSize > 0 && done != expectedSize) error("La descarga quedó incompleta")
+                    onProgress(1f)
                 }
             }
         } finally {
             conn.disconnect()
         }
-        return file
     }
 
     /** Le pasa el APK al instalador de Android. Android muestra un aviso para confirmar. */
