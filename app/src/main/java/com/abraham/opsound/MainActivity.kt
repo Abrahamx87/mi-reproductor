@@ -13,6 +13,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Revisa actualizaciones cada pocas horas, aunque la app esté cerrada.
+        com.abraham.opsound.update.UpdateWorker.schedule(applicationContext)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(), typography = OpsoundTypography) {
                 OpsoundApp()

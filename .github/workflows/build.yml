@@ -42,8 +42,10 @@ jobs:
       - name: Armar APK
         run: gradle assembleRelease --no-daemon --stacktrace
 
-      - name: Renombrar APK
-        run: cp app/build/outputs/apk/release/app-release.apk Opsound.apk
+      - name: Renombrar APK y sacar su huella
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk Opsound.apk
+          echo "APK_SHA256=$(sha256sum Opsound.apk | cut -d' ' -f1)" >> "$GITHUB_ENV"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -74,4 +76,5 @@ jobs:
             ${{ github.event.head_commit.message }}
 
             <!-- espejo:${{ env.ESPEJO_SHA }} -->
+            <!-- sha256:${{ env.APK_SHA256 }} -->
           make_latest: true
