@@ -47,6 +47,7 @@ import java.io.File
 import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.abraham.opsound.Lyrics
+import com.abraham.opsound.AiStage
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.animation.core.Animatable
@@ -127,6 +128,8 @@ fun NowPlayingScreen(
     onEditInfo: () -> Unit,
     lyrics: Lyrics?,
     lyricsStatus: LyricsStatus,
+    aiStage: AiStage?,
+    aiSpeedRatio: Float,
     hasSavedLyrics: Boolean,
     hasAiKey: Boolean,
     coverAnimation: String,
@@ -376,6 +379,8 @@ fun NowPlayingScreen(
                 LyricsView(
                     lyrics = lyrics,
                     status = lyricsStatus,
+                    aiStage = aiStage,
+                    aiSpeedRatio = aiSpeedRatio,
                     smooth = smooth,
                     durationMs = playback.durationMs,
                     hasAiKey = hasAiKey,

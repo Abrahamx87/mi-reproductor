@@ -16,7 +16,30 @@ import kotlin.concurrent.thread
  *  - IA (Whisper en Groq): escucha la canción y escribe la letra con tiempos por palabra.
  * Todo se llama fuera del hilo principal.
  */
+/** En qué va la IA, para mostrar el avance en tiempo real. */
+sealed interface AiStage {
+    /** Subiendo la canción (0..1, porcentaje real). */
+    data class Uploading(val fraction: Float) : AiStage
+    /** La canción ya se subió y la IA la está escuchando desde [sinceMs]. */
+    data class Listening(val sinceMs: Long) : AiStage
+    /** La IA respondió y se está acomodando la letra. */
+    data object Assembling : AiStage
+}
+
 object OnlineLyrics {
+    /** Escribe por pedacitos para poder avisar cuánto se ha subido. */
+    private fun writeWithProgress(out: java.io.OutputStream, data: ByteArray, onSent: (Int) -> Unit) {
+        val chunk = 64 * 1024
+        var i = 0
+        while (i < data.size) {
+            val n = minOf(chunk, data.size - i)
+            out.write(data, i, n)
+            i += n
+            onSent(n)
+        }
+        out.flush()
+    }
+
     private const val USER_AGENT = "Opsound (https://github.com/Abrahamx87/mi-reproductor)"
 
     /** Quita cosas como "(Official Video)", "[Audio]", "ft. X" para buscar mejor. */
@@ -84,7 +107,7 @@ object OnlineLyrics {
      * La IA escucha la canción y escribe la letra con el momento exacto de cada palabra.
      * Regresa texto LRC mejorado: "[00:12.30] <00:12.30>palabra <00:12.80>otra".
      */
-    fun transcribeWithAi(context: Context, song: Song, apiKey: String): String {
+    fun transcribeWithAi(context: Context, song: Song, apiKey: String, onStage: (AiStage) -> Unit = {}): String {
         if (apiKey.isBlank()) throw AiException("Falta tu clave de IA. Ponla en Ajustes.")
         val bytes = context.contentResolver.openInputStream(song.uri)?.use { it.readBytes() }
             ?: throw AiException("No se pudo leer la canción")
@@ -128,8 +151,16 @@ object OnlineLyrics {
         val payload = body.toByteArray()
         conn.setFixedLengthStreamingMode(payload.size)
         try {
-            conn.outputStream.use { it.write(payload) }
+            var sent = 0L
+            conn.outputStream.use { out ->
+                writeWithProgress(out, payload) { n ->
+                    sent += n
+                    onStage(AiStage.Uploading(sent.toFloat() / payload.size))
+                }
+            }
+            onStage(AiStage.Listening(System.currentTimeMillis()))
             val code = conn.responseCode
+            onStage(AiStage.Assembling)
             if (code != 200) {
                 val err = conn.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
                 throw AiException(
@@ -155,13 +186,18 @@ object OnlineLyrics {
      * Deepgram con DOS modelos que se completan: Whisper (mejor para canto) y Nova.
      * Donde uno no escuchó nada, se rellena con lo que oyó el otro, para cubrir toda la canción.
      */
-    fun transcribeWithDeepgram(context: Context, song: Song, apiKey: String): String {
+    fun transcribeWithDeepgram(context: Context, song: Song, apiKey: String, onStage: (AiStage) -> Unit = {}): String {
         if (apiKey.isBlank()) throw AiException("Falta tu clave de Deepgram. Ponla en Ajustes.")
         val bytes = context.contentResolver.openInputStream(song.uri)?.use { it.readBytes() }
             ?: throw AiException("No se pudo leer la canción")
         val type = context.contentResolver.getType(song.uri) ?: "audio/mpeg"
 
-        fun request(model: String): Pair<Int, String> {
+        // Avance de la subida: los dos modelos suben la canción al mismo tiempo.
+        val sentTotal = java.util.concurrent.atomic.AtomicLong(0)
+        val uploadsDone = java.util.concurrent.atomic.AtomicInteger(0)
+        val listening = java.util.concurrent.atomic.AtomicBoolean(false)
+
+        fun request(model: String, countProgress: Boolean = true): Pair<Int, String> {
             val url = "https://api.deepgram.com/v1/listen?model=$model&language=es&smart_format=true&punctuate=true"
             val conn = (URL(url).openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
@@ -173,7 +209,17 @@ object OnlineLyrics {
                 setFixedLengthStreamingMode(bytes.size)
             }
             return try {
-                conn.outputStream.use { it.write(bytes) }
+                conn.outputStream.use { out ->
+                    writeWithProgress(out, bytes) { n ->
+                        if (countProgress) {
+                            val f = sentTotal.addAndGet(n.toLong()).toFloat() / (bytes.size * 2L)
+                            if (!listening.get()) onStage(AiStage.Uploading(f.coerceAtMost(1f)))
+                        }
+                    }
+                }
+                if (countProgress && uploadsDone.incrementAndGet() == 2 && listening.compareAndSet(false, true)) {
+                    onStage(AiStage.Listening(System.currentTimeMillis()))
+                }
                 val code = conn.responseCode
                 code to ((if (code == 200) conn.inputStream else conn.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty())
             } catch (e: Exception) {
@@ -197,9 +243,10 @@ object OnlineLyrics {
         var nova: Pair<Int, String> = -1 to ""
         val t1 = thread { whisper = request("whisper-large") }
         val t2 = thread {
-            nova = request("nova-3").let { if (it.first == 400) request("nova-2") else it }
+            nova = request("nova-3").let { if (it.first == 400) request("nova-2", countProgress = false) else it }
         }
         t1.join(); t2.join()
+        onStage(AiStage.Assembling)
 
         val codes = listOf(whisper.first, nova.first)
         if (codes.none { it == 200 }) {

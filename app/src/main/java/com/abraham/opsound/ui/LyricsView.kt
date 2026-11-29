@@ -75,6 +75,7 @@ import androidx.compose.ui.unit.sp
 import com.abraham.opsound.LyricLine
 import com.abraham.opsound.LyricWord
 import com.abraham.opsound.Lyrics
+import com.abraham.opsound.AiStage
 import kotlin.math.abs
 import kotlin.math.min
 
@@ -134,6 +135,8 @@ private fun estimateWords(text: String, start: Long, end: Long): List<LyricWord>
 fun LyricsView(
     lyrics: Lyrics?,
     status: LyricsStatus,
+    aiStage: AiStage?,
+    aiSpeedRatio: Float,
     smooth: SmoothPosition,
     durationMs: Long,
     hasAiKey: Boolean,
@@ -148,16 +151,12 @@ fun LyricsView(
 ) {
     Box(modifier.pointerInput(Unit) { detectTapGestures { onTapEmpty() } }) {
         when {
-            lyrics == null || lyrics.lines.isEmpty() -> EmptyLyrics(status, hasAiKey, onSearchOnline, onGenerateAi, onLoadFile, onPaste)
+            lyrics == null || lyrics.lines.isEmpty() -> EmptyLyrics(status, aiStage, aiSpeedRatio, durationMs, hasAiKey, onSearchOnline, onGenerateAi, onLoadFile, onPaste)
             lyrics.synced -> SyncedLyrics(lyrics, smooth, durationMs, onSeek, onShareLine)
             else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 16.dp)) {
                 // Letra sin tiempos: la IA puede sincronizarla palabra por palabra.
                 if (status == LyricsStatus.Generating) {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 12.dp)) {
-                        CircularProgressIndicator(color = Accent, modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
-                        Spacer(Modifier.width(12.dp))
-                        Text("La IA está sincronizando tu letra…", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    }
+                    Box(Modifier.padding(bottom = 16.dp)) { AiProgress(aiStage, durationMs, aiSpeedRatio, compact = true) }
                 } else {
                     LyricsAction(
                         Icons.Rounded.AutoAwesome, "Sincronizar con IA ✨",
@@ -329,6 +328,9 @@ private fun InstrumentalDots(row: Row2.Dots, smooth: SmoothPosition, isNow: Bool
 @Composable
 private fun EmptyLyrics(
     status: LyricsStatus,
+    aiStage: AiStage?,
+    aiSpeedRatio: Float,
+    durationMs: Long,
     hasAiKey: Boolean,
     onSearchOnline: () -> Unit,
     onGenerateAi: () -> Unit,
@@ -341,17 +343,11 @@ private fun EmptyLyrics(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         when (status) {
-            LyricsStatus.Searching, LyricsStatus.Generating -> {
+            LyricsStatus.Generating -> AiProgress(aiStage, durationMs, aiSpeedRatio)
+            LyricsStatus.Searching -> {
                 CircularProgressIndicator(color = Accent)
                 Spacer(Modifier.height(16.dp))
-                Text(
-                    if (status == LyricsStatus.Searching) "Buscando la letra en internet…" else "La IA está escuchando la canción…",
-                    color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
-                )
-                if (status == LyricsStatus.Generating) {
-                    Spacer(Modifier.height(6.dp))
-                    Text("Tarda entre 10 y 40 segundos.", color = Color.White.copy(alpha = 0.6f), fontSize = 14.sp)
-                }
+                Text("Buscando la letra en internet…", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
             }
             else -> {
                 Text("Esta canción aún no tiene letra", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)

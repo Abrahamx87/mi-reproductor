@@ -79,6 +79,7 @@ import com.abraham.opsound.CustomCovers
 import com.abraham.opsound.Lyrics
 import com.abraham.opsound.LyricsStore
 import com.abraham.opsound.OnlineLyrics
+import com.abraham.opsound.AiStage
 import com.abraham.opsound.LyricsAligner
 import com.abraham.opsound.SongEdit
 import androidx.compose.runtime.produceState
@@ -413,6 +414,7 @@ private fun PlayerApp() {
     val currentSong = ui.song
     var lyrics by remember { mutableStateOf<Lyrics?>(null) }
     var lyricsStatus by remember { mutableStateOf<LyricsStatus>(LyricsStatus.Idle) }
+    var aiStage by remember { mutableStateOf<AiStage?>(null) }
     var showSettings by remember { mutableStateOf(false) }
     LaunchedEffect(currentSong?.id, LyricsStore.version) {
         val song = currentSong
@@ -454,6 +456,7 @@ private fun PlayerApp() {
 
     fun generateLyrics() {
         val song = currentSong ?: return
+        aiStage = null
         if (store.activeAiKey.isBlank()) {
             lyricsStatus = LyricsStatus.Failed("Primero pon tu clave gratis de IA en Ajustes.")
             showSettings = true
@@ -463,13 +466,22 @@ private fun PlayerApp() {
         val reference = lyrics?.takeIf { !it.synced }?.lines?.joinToString("\n") { it.text }
         scope.launch {
             lyricsStatus = LyricsStatus.Generating
+            var listenStart = 0L
+            var listenMs = 0L
+            val onStage: (AiStage) -> Unit = { st ->
+                if (st is AiStage.Listening) listenStart = st.sinceMs
+                if (st is AiStage.Assembling && listenStart > 0) listenMs = System.currentTimeMillis() - listenStart
+                aiStage = st
+            }
             val result = withContext(Dispatchers.IO) {
                 runCatching {
-                    val heard = if (store.aiProvider == "groq") OnlineLyrics.transcribeWithAi(context, song, store.aiKey)
-                    else OnlineLyrics.transcribeWithDeepgram(context, song, store.deepgramKey)
+                    val heard = if (store.aiProvider == "groq") OnlineLyrics.transcribeWithAi(context, song, store.aiKey, onStage)
+                    else OnlineLyrics.transcribeWithDeepgram(context, song, store.deepgramKey, onStage)
                     if (reference != null) LyricsAligner.align(reference, heard) else heard
                 }
             }
+            if (result.isSuccess) store.learnAiSpeed(listenMs, song.durationMs) // mejora la próxima estimación
+            aiStage = null
             result.onSuccess { lrc ->
                 LyricsStore.saveText(context, song.id, lrc)
                 lyricsStatus = LyricsStatus.Idle
@@ -663,6 +675,8 @@ private fun PlayerApp() {
                     onPasteLyrics = { pastingLyricsFor = ui.song },
                     onRemoveLyrics = { ui.song?.let { LyricsStore.remove(it.id) } },
                     lyricsStatus = lyricsStatus,
+                    aiStage = aiStage,
+                    aiSpeedRatio = store.aiSpeedRatio,
                     hasAiKey = store.activeAiKey.isNotBlank(),
                     coverAnimation = store.coverAnimation,
                     onChangeCoverAnimation = { store.changeCoverAnimation(it) },

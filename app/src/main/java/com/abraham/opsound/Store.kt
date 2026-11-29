@@ -74,6 +74,19 @@ class OpsoundStore(context: Context) {
     fun changeAnimatedCovers(on: Boolean) { animatedCovers = on; prefs.edit().putBoolean("animated_covers", on).apply() }
     fun changeAiKey(key: String) { aiKey = key.trim(); prefs.edit().putString("ai_key", aiKey).apply() }
 
+    /**
+     * Cuánto tarda la IA en escuchar, por cada segundo de canción (aprende de cada uso).
+     * Sirve para calcular "Faltan ~X s".
+     */
+    var aiSpeedRatio by mutableStateOf(prefs.getFloat("ai_ratio", 0.12f))
+        private set
+    fun learnAiSpeed(listenMs: Long, songMs: Long) {
+        if (listenMs <= 0 || songMs <= 0) return
+        val measured = (listenMs.toFloat() / songMs).coerceIn(0.02f, 1.5f)
+        aiSpeedRatio = aiSpeedRatio * 0.6f + measured * 0.4f // promedio que se va ajustando
+        prefs.edit().putFloat("ai_ratio", aiSpeedRatio).apply()
+    }
+
     /** Canciones que ya se buscaron en internet sin éxito (para no buscarlas cada vez). */
     fun lyricsNotFound(songId: Long) = prefs.getStringSet("lyrics_not_found", emptySet())!!.contains(songId.toString())
     fun markLyricsNotFound(songId: Long) {
