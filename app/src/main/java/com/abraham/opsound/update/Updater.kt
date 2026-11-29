@@ -63,7 +63,11 @@ object Updater {
                     return UpdateInfo(
                         versionCode = code,
                         versionName = tag.removePrefix("v"),
-                        notes = body.replace(Regex("<!--.*?-->", RegexOption.DOT_MATCHES_ALL), "").trim(),
+                        notes = body.replace(Regex("<!--.*?-->", RegexOption.DOT_MATCHES_ALL), "")
+                            .lines()
+                            .filterNot { it.startsWith("Co-Authored-By:") || it.startsWith("Claude-Session:") }
+                            .joinToString("\n")
+                            .trim(),
                         apkUrl = asset.getString("browser_download_url"),
                         sizeBytes = asset.optLong("size"),
                         mirrorUrl = sha?.let { "https://cdn.jsdelivr.net/gh/Abrahamx87/mi-reproductor@$it/Opsound.apk" },
