@@ -477,7 +477,7 @@ fun ExportLyricsDialog(onSaveDownloads: () -> Unit, onShare: () -> Unit, onDismi
 }
 
 fun coverFormatLabel(format: String) = when (format) {
-    "SQUARE" -> "Cuadrada"
+    "SQUARE" -> "1:1"
     "WIDE" -> "16:9"
     else -> "Auto"
 }
@@ -500,10 +500,11 @@ fun CoverAdjustDialog(
         text = {
             Column {
                 Text("Formato", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text("Auto = lo detecta Opsound · 1:1 = cuadrada · 16:9 = panorámica", fontSize = 12.sp, color = Color.White.copy(alpha = 0.55f))
                 Spacer(Modifier.size(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("AUTO" to "Automático", "SQUARE" to "Cuadrada", "WIDE" to "16:9").forEach { (key, label) ->
-                        AdjustChip(label, format == key) { onChange(key, if (zoomIsCustom) zoom else null) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("AUTO" to "Auto", "SQUARE" to "1:1", "WIDE" to "16:9").forEach { (key, label) ->
+                        AdjustChip(label, format == key, Modifier.weight(1f)) { onChange(key, if (zoomIsCustom) zoom else null) }
                     }
                 }
                 if (format == "AUTO" && detectedSideBars) {
@@ -515,9 +516,9 @@ fun CoverAdjustDialog(
                 Spacer(Modifier.size(18.dp))
                 Text("Zoom", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.size(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(1.0f, 1.1f, 1.2f, 1.3f).forEach { z ->
-                        AdjustChip(zoomLabel(z), kotlin.math.abs(zoom - z) < 0.01f) { onChange(format, z) }
+                        AdjustChip(zoomLabel(z), kotlin.math.abs(zoom - z) < 0.01f, Modifier.weight(1f)) { onChange(format, z) }
                     }
                 }
                 Spacer(Modifier.size(12.dp))
@@ -535,16 +536,20 @@ fun CoverAdjustDialog(
 }
 
 @Composable
-private fun AdjustChip(label: String, selected: Boolean, onClick: () -> Unit) {
+private fun AdjustChip(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    // Todos los botones miden lo mismo y el texto va en una sola línea, centrado.
     Text(
         label,
         color = if (selected) Color.Black else Color.White,
         fontSize = 14.sp,
         fontWeight = FontWeight.SemiBold,
-        modifier = Modifier
+        maxLines = 1,
+        softWrap = false,
+        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        modifier = modifier
             .clip(RoundedCornerShape(50))
             .background(if (selected) Accent else Color.White.copy(alpha = 0.1f))
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(vertical = 10.dp),
     )
 }
