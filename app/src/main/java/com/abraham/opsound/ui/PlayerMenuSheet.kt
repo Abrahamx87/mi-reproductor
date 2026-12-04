@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Crop
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
@@ -82,6 +83,7 @@ class PlayerMenuActions(
     val onEditInfo: () -> Unit,
     val onChangeCover: () -> Unit,
     val onChangeAnimation: () -> Unit,
+    val onAdjustCover: () -> Unit,
     val onSearchLyrics: () -> Unit,
     val onGenerateLyrics: () -> Unit,
     val onEditLyrics: () -> Unit,
@@ -111,6 +113,7 @@ fun PlayerMenuSheet(
     lyricsSynced: Boolean,
     hasSavedLyrics: Boolean,
     animationLabel: String,
+    adjustLabel: String,
     actions: PlayerMenuActions,
     onDismiss: () -> Unit,
 ) {
@@ -174,6 +177,8 @@ fun PlayerMenuSheet(
                             MenuRow(Icons.Rounded.Edit, "Editar información", onClick = go(actions.onEditInfo))
                             Divider()
                             MenuRow(Icons.Rounded.Image, "Cambiar portada", onClick = go(actions.onChangeCover))
+                            Divider()
+                            MenuRow(Icons.Rounded.Crop, "Ajustar portada", value = adjustLabel, onClick = go(actions.onAdjustCover))
                             Divider()
                             MenuRow(Icons.Rounded.Animation, "Animación de portada", value = animationLabel, onClick = go(actions.onChangeAnimation))
                         }

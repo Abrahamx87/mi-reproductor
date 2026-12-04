@@ -18,6 +18,9 @@ enum class SortMode(val label: String) {
     MOST_PLAYED("Más escuchadas"),
 }
 
+/** Cómo mostrar la portada de una canción: formato (AUTO, SQUARE, WIDE) y zoom (null = el de Ajustes). */
+data class CoverAdjust(val format: String = "AUTO", val zoom: Float? = null)
+
 /** Título y artista que tú corregiste dentro de Opsound. */
 data class SongEdit(val title: String, val artist: String)
 
@@ -93,6 +96,30 @@ class OpsoundStore(context: Context) {
         val set = prefs.getStringSet("lyrics_not_found", emptySet())!!.toMutableSet().apply { add(songId.toString()) }
         prefs.edit().putStringSet("lyrics_not_found", set).apply()
     }
+
+    // ── Ajustes de portada
+    var coverZoomDefault by mutableStateOf(prefs.getFloat("cover_zoom", 1f))
+        private set
+    fun changeCoverZoomDefault(z: Float) { coverZoomDefault = z; prefs.edit().putFloat("cover_zoom", z).apply() }
+
+    var coverAdjusts by mutableStateOf(loadAdjusts())
+        private set
+    fun adjustFor(songId: Long): CoverAdjust = coverAdjusts[songId] ?: CoverAdjust()
+    fun changeAdjust(songId: Long, adjust: CoverAdjust) {
+        coverAdjusts = if (adjust == CoverAdjust()) coverAdjusts - songId else coverAdjusts + (songId to adjust)
+        val json = JSONObject()
+        coverAdjusts.forEach { (id, a) ->
+            json.put(id.toString(), JSONObject().put("f", a.format).apply { a.zoom?.let { put("z", it.toDouble()) } })
+        }
+        prefs.edit().putString("cover_adjust", json.toString()).apply()
+    }
+    private fun loadAdjusts(): Map<Long, CoverAdjust> = runCatching {
+        val json = JSONObject(prefs.getString("cover_adjust", "{}")!!)
+        json.keys().asSequence().mapNotNull { key ->
+            val o = json.getJSONObject(key)
+            key.toLongOrNull()?.let { it to CoverAdjust(o.optString("f", "AUTO"), if (o.has("z")) o.getDouble("z").toFloat() else null) }
+        }.toMap()
+    }.getOrDefault(emptyMap())
 
     // ── Orden y "más escuchadas"
     fun changeSort(mode: SortMode) {

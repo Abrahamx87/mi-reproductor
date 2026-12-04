@@ -475,3 +475,76 @@ fun ExportLyricsDialog(onSaveDownloads: () -> Unit, onShare: () -> Unit, onDismi
         confirmButton = { TextButton(onClick = onDismiss) { Text("Cerrar", color = Accent) } },
     )
 }
+
+fun coverFormatLabel(format: String) = when (format) {
+    "SQUARE" -> "Cuadrada"
+    "WIDE" -> "16:9"
+    else -> "Auto"
+}
+
+fun zoomLabel(z: Float) = "%.1f×".format(z)
+
+/** Ajustar portada: formato y zoom. Se guarda para esta canción hasta que lo cambies. */
+@Composable
+fun CoverAdjustDialog(
+    format: String,
+    zoom: Float,
+    zoomIsCustom: Boolean,
+    detectedSideBars: Boolean,
+    onChange: (format: String, zoom: Float?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Ajustar portada") },
+        text = {
+            Column {
+                Text("Formato", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.size(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("AUTO" to "Automático", "SQUARE" to "Cuadrada", "WIDE" to "16:9").forEach { (key, label) ->
+                        AdjustChip(label, format == key) { onChange(key, if (zoomIsCustom) zoom else null) }
+                    }
+                }
+                if (format == "AUTO" && detectedSideBars) {
+                    Text(
+                        "Se detectaron franjas a los lados: se muestra cuadrada sin ellas.",
+                        fontSize = 12.sp, color = Accent, modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
+                Spacer(Modifier.size(18.dp))
+                Text("Zoom", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.size(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(1.0f, 1.1f, 1.2f, 1.3f).forEach { z ->
+                        AdjustChip(zoomLabel(z), kotlin.math.abs(zoom - z) < 0.01f) { onChange(format, z) }
+                    }
+                }
+                Spacer(Modifier.size(12.dp))
+                Text(
+                    "Se guarda para esta canción y se queda así hasta que lo cambies.",
+                    fontSize = 12.sp, color = Color.White.copy(alpha = 0.55f),
+                )
+                if (zoomIsCustom || format != "AUTO") {
+                    TextButton(onClick = { onChange("AUTO", null) }) { Text("Restablecer", color = FavoriteColor) }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Listo", color = Accent) } },
+    )
+}
+
+@Composable
+private fun AdjustChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    Text(
+        label,
+        color = if (selected) Color.Black else Color.White,
+        fontSize = 14.sp,
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(if (selected) Accent else Color.White.copy(alpha = 0.1f))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+    )
+}

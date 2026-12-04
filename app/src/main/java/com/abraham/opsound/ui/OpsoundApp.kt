@@ -82,6 +82,7 @@ import com.abraham.opsound.OnlineLyrics
 import com.abraham.opsound.AiStage
 import com.abraham.opsound.LyricsAligner
 import com.abraham.opsound.SongEdit
+import com.abraham.opsound.CoverAdjust
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.CompositionLocalProvider
 import com.abraham.opsound.Song
@@ -680,6 +681,10 @@ private fun PlayerApp() {
                     hasAiKey = store.activeAiKey.isNotBlank(),
                     coverAnimation = store.coverAnimation,
                     onChangeCoverAnimation = { store.changeCoverAnimation(it) },
+                    coverFormat = ui.song?.let { store.adjustFor(it.id).format } ?: "AUTO",
+                    coverZoom = ui.song?.let { store.adjustFor(it.id).zoom } ?: store.coverZoomDefault,
+                    coverZoomIsCustom = ui.song?.let { store.adjustFor(it.id).zoom != null } ?: false,
+                    onCoverAdjust = { f, z -> ui.song?.let { store.changeAdjust(it.id, CoverAdjust(f, z)) } },
                     onSaveLyrics = { edited ->
                         ui.song?.let { LyricsStore.saveText(context, it.id, edited.toLrc()) }
                         Toast.makeText(context, "Letra guardada ✏️", Toast.LENGTH_SHORT).show()

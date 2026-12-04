@@ -83,6 +83,17 @@ fun SettingsDialog(store: OpsoundStore, onDismiss: () -> Unit) {
                     "Activa o quita la animación de las portadas.",
                     store.coverAnimation != "NONE",
                 ) { on -> store.changeCoverAnimation(if (on) "LIVING" else "NONE") }
+                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Zoom de portadas", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Para todas (cada canción puede tener el suyo)", color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 6.dp)) {
+                    listOf(1.0f, 1.1f, 1.2f, 1.3f).forEach { z ->
+                        ProviderChip(zoomLabel(z), kotlin.math.abs(store.coverZoomDefault - z) < 0.01f) { store.changeCoverZoomDefault(z) }
+                    }
+                }
                 if (store.coverAnimation != "NONE") {
                     Row(
                         Modifier.fillMaxWidth().clickable { choosingAnimation = true }.padding(vertical = 8.dp),

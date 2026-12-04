@@ -134,6 +134,10 @@ fun NowPlayingScreen(
     hasAiKey: Boolean,
     coverAnimation: String,
     onChangeCoverAnimation: (String) -> Unit,
+    coverFormat: String,
+    coverZoom: Float,
+    coverZoomIsCustom: Boolean,
+    onCoverAdjust: (format: String, zoom: Float?) -> Unit,
     onSaveLyrics: (Lyrics) -> Unit,
     onExportLyrics: () -> Unit,
     onCopyLyricsFrom: () -> Unit,
@@ -158,6 +162,14 @@ fun NowPlayingScreen(
     // Compartir letra: índice de la línea con la que se abrió (-1 = cerrado).
     var shareFrom by remember { mutableStateOf<Int?>(null) }
     var choosingAnimation by remember { mutableStateOf(false) }
+    var adjustingCover by remember { mutableStateOf(false) }
+    // Formato que se ve: lo que elegiste o, en automático, lo que detecta Opsound (sin franjas laterales).
+    val sideBars = rememberHasSideBars(cover)
+    val wide = when (coverFormat) {
+        "SQUARE" -> false
+        "WIDE" -> cover != null
+        else -> isWideCover(cover) && !sideBars
+    }
     var editingLyrics by remember { mutableStateOf(false) }
     val song = playback.song
     val cover = rememberArtwork(song, 1024)
@@ -304,7 +316,7 @@ fun NowPlayingScreen(
 
                 // La portada respeta su formato: cuadrada 1:1 o panorámica 16:9 (miniatura de YouTube).
                 val ratio by animateFloatAsState(
-                    if (isWideCover(cover)) 16f / 9f else 1f,
+                    if (wide) 16f / 9f else 1f,
                     tween(450, easing = FastOutSlowInEasing),
                     label = "formato-portada",
                 )
@@ -313,6 +325,7 @@ fun NowPlayingScreen(
                     videoFile = videoCover,
                     style = CoverAnimation.resolve(CoverAnimation.from(coverAnimation), song?.id ?: 0L),
                     isPlaying = playback.isPlaying,
+                    zoom = coverZoom,
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(ratio)
@@ -360,7 +373,7 @@ fun NowPlayingScreen(
                 ) {
                     Box(
                         Modifier
-                            .size(width = if (isWideCover(cover)) 92.dp else 52.dp, height = 52.dp)
+                            .size(width = if (wide) 92.dp else 52.dp, height = 52.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .background(Color.White.copy(alpha = 0.08f))
                             .clickable { showLyrics = false },
@@ -416,6 +429,7 @@ fun NowPlayingScreen(
                 lyricsSynced = lyrics?.synced == true,
                 hasSavedLyrics = hasSavedLyrics,
                 animationLabel = CoverAnimation.from(coverAnimation).label,
+                adjustLabel = coverFormatLabel(coverFormat) + " · " + zoomLabel(coverZoom),
                 actions = PlayerMenuActions(
                     onQueue = onOpenQueue,
                     onAddToPlaylist = onAddToPlaylist,
@@ -425,6 +439,7 @@ fun NowPlayingScreen(
                     onEditInfo = onEditInfo,
                     onChangeCover = onChangeCover,
                     onChangeAnimation = { choosingAnimation = true },
+                    onAdjustCover = { adjustingCover = true },
                     onSearchLyrics = { showLyrics = true; onSearchLyrics() },
                     onGenerateLyrics = { showLyrics = true; onGenerateLyrics() },
                     onEditLyrics = { editingLyrics = true },
@@ -446,6 +461,16 @@ fun NowPlayingScreen(
                 onPlayPause = onPlayPause,
                 onSave = { onSaveLyrics(it); editingLyrics = false },
                 onCancel = { editingLyrics = false },
+            )
+        }
+        if (adjustingCover) {
+            CoverAdjustDialog(
+                format = coverFormat,
+                zoom = coverZoom,
+                zoomIsCustom = coverZoomIsCustom,
+                detectedSideBars = sideBars,
+                onChange = onCoverAdjust,
+                onDismiss = { adjustingCover = false },
             )
         }
         if (choosingAnimation) {
@@ -520,6 +545,7 @@ private fun CoverArt(
     videoFile: File?,
     style: CoverAnimation,
     isPlaying: Boolean,
+    zoom: Float = 1f,
     modifier: Modifier = Modifier,
     onTap: () -> Unit,
     onSwipeLeft: () -> Unit,
@@ -569,9 +595,12 @@ private fun CoverArt(
             .background(if (cover == null) Color.White.copy(alpha = 0.08f) else Color.Transparent),
         contentAlignment = Alignment.Center,
     ) {
+        // Zoom guardado de la portada (se recorta dentro del recuadro).
+        val zoomAnim by animateFloatAsState(zoom, tween(300), label = "zoom-portada")
+        val zoomed = Modifier.fillMaxSize().graphicsLayer { scaleX = zoomAnim; scaleY = zoomAnim }
         when {
-            videoFile != null -> VideoCover(videoFile, playing = isPlaying, modifier = Modifier.fillMaxSize())
-            cover != null -> LivingCover(cover, style = style, isPlaying = isPlaying, modifier = Modifier.fillMaxSize())
+            videoFile != null -> VideoCover(videoFile, playing = isPlaying, modifier = zoomed)
+            cover != null -> LivingCover(cover, style = style, isPlaying = isPlaying, modifier = zoomed)
             else -> Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = Color.White.copy(alpha = 0.5f), modifier = Modifier.size(96.dp))
         }
     }
