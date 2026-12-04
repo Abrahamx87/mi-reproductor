@@ -163,6 +163,9 @@ fun NowPlayingScreen(
     var shareFrom by remember { mutableStateOf<Int?>(null) }
     var choosingAnimation by remember { mutableStateOf(false) }
     var adjustingCover by remember { mutableStateOf(false) }
+    var editingLyrics by remember { mutableStateOf(false) }
+    val song = playback.song
+    val cover = rememberArtwork(song, 1024)
     // Formato que se ve: lo que elegiste o, en automático, lo que detecta Opsound (sin franjas laterales).
     val sideBars = rememberHasSideBars(cover)
     val wide = when (coverFormat) {
@@ -170,9 +173,6 @@ fun NowPlayingScreen(
         "WIDE" -> cover != null
         else -> isWideCover(cover) && !sideBars
     }
-    var editingLyrics by remember { mutableStateOf(false) }
-    val song = playback.song
-    val cover = rememberArtwork(song, 1024)
     val background = rememberBlurredBackground(song, cover)
     val smooth = rememberSmoothPosition(position, playback.durationMs, playback.isPlaying)
     var menuOpen by remember { mutableStateOf(false) }
