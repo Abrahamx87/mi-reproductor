@@ -290,7 +290,7 @@ fun EditInfoDialog(
 }
 
 @Composable
-fun PasteLyricsDialog(onSave: (String) -> Unit, onDismiss: () -> Unit) {
+fun PasteLyricsDialog(onSave: (text: String, syncWithAi: Boolean) -> Unit, onDismiss: () -> Unit) {
     var text by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -298,7 +298,7 @@ fun PasteLyricsDialog(onSave: (String) -> Unit, onDismiss: () -> Unit) {
         text = {
             Column {
                 Text(
-                    "Pega la letra real (un renglón por línea). Después toca \"Sincronizar con IA ✨\" y la IA pondrá el tiempo de cada palabra.",
+                    "Pega la letra real (un renglón por línea). La IA escucha la canción y pone el tiempo de cada palabra; la letra queda tal cual la pegaste.",
                     fontSize = 13.sp,
                     color = Color.White.copy(alpha = 0.7f),
                 )
@@ -313,11 +313,16 @@ fun PasteLyricsDialog(onSave: (String) -> Unit, onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton(onClick = { if (text.isNotBlank()) onSave(text) }, enabled = text.isNotBlank()) {
-                Text("Guardar", color = if (text.isNotBlank()) Accent else Color.Gray)
+            TextButton(onClick = { if (text.isNotBlank()) onSave(text, true) }, enabled = text.isNotBlank()) {
+                Text("Sincronizar con IA ✨", color = if (text.isNotBlank()) Accent else Color.Gray, fontWeight = FontWeight.Bold)
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+        dismissButton = {
+            Row {
+                TextButton(onClick = onDismiss) { Text("Cancelar") }
+                TextButton(onClick = { if (text.isNotBlank()) onSave(text, false) }, enabled = text.isNotBlank()) { Text("Solo guardar") }
+            }
+        },
     )
 }
 
@@ -551,5 +556,29 @@ private fun AdjustChip(label: String, selected: Boolean, modifier: Modifier = Mo
             .background(if (selected) Accent else Color.White.copy(alpha = 0.1f))
             .clickable(onClick = onClick)
             .padding(vertical = 10.dp),
+    )
+}
+
+/** Confirmar antes de borrar la letra de una canción. */
+@Composable
+fun ConfirmDeleteLyricsDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("¿Borrar la letra?") },
+        text = { Text("Se borra la letra guardada de esta canción (y sus tiempos). La canción no se toca.") },
+        confirmButton = { TextButton(onClick = onConfirm) { Text("Borrar", color = FavoriteColor, fontWeight = FontWeight.Bold) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+    )
+}
+
+/** Después de importar una letra sin tiempos: ¿la sincroniza la IA? */
+@Composable
+fun AskSyncDialog(onSync: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Letra importada ✓") },
+        text = { Text("Este archivo trae la letra sin tiempos. ¿Quieres que la IA escuche la canción y ponga el tiempo de cada palabra?") },
+        confirmButton = { TextButton(onClick = onSync) { Text("Sincronizar con IA ✨", color = Accent, fontWeight = FontWeight.Bold) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Después") } },
     )
 }

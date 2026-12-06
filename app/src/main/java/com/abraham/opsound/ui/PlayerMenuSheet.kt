@@ -202,6 +202,10 @@ fun PlayerMenuSheet(
                             MenuRow(Icons.Rounded.Language, "Buscar en internet", onClick = go(actions.onSearchLyrics))
                             Divider()
                             MenuRow(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Más opciones de letra", trailingArrow = true, onClick = { page = 1 })
+                            if (hasSavedLyrics) {
+                                Divider()
+                                MenuRow(Icons.Rounded.DeleteOutline, "Borrar letra", danger = true, onClick = go(actions.onRemoveLyrics))
+                            }
                         }
                     } else {
                         // ── Página de letra
@@ -214,18 +218,18 @@ fun PlayerMenuSheet(
                         Card {
                             MenuRow(Icons.Rounded.ContentCopy, "Copiar de otra canción", subtitle = "Usa la letra y tiempos de otra versión", onClick = go(actions.onCopyLyrics))
                             Divider()
-                            MenuRow(Icons.Rounded.FileUpload, "Importar archivo .lrc", onClick = go(actions.onImportLyrics))
+                            MenuRow(Icons.Rounded.FileUpload, "Importar letra (.lrc o .txt)", subtitle = "Si no trae tiempos, la IA los pone", onClick = go(actions.onImportLyrics))
                             if (hasLyrics) {
                                 Divider()
                                 MenuRow(Icons.Rounded.FileDownload, "Exportar archivo .lrc", onClick = go(actions.onExportLyrics))
                             }
                             Divider()
-                            MenuRow(Icons.Rounded.ContentPaste, "Pegar letra", onClick = go(actions.onPasteLyrics))
+                            MenuRow(Icons.Rounded.ContentPaste, "Pegar letra + sincronizar con IA", onClick = go(actions.onPasteLyrics))
                         }
                         if (hasSavedLyrics) {
                             Spacer(Modifier.height(12.dp))
                             Card {
-                                MenuRow(Icons.Rounded.DeleteOutline, "Quitar letra guardada", danger = true, onClick = go(actions.onRemoveLyrics))
+                                MenuRow(Icons.Rounded.DeleteOutline, "Borrar letra", danger = true, onClick = go(actions.onRemoveLyrics))
                             }
                         }
                     }

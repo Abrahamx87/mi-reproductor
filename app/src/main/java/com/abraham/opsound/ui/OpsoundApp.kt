@@ -455,7 +455,7 @@ private fun PlayerApp() {
         }
     }
 
-    fun generateLyrics() {
+    fun generateLyrics(referenceText: String? = null) {
         val song = currentSong ?: return
         aiStage = null
         if (store.activeAiKey.isBlank()) {
@@ -464,7 +464,7 @@ private fun PlayerApp() {
             return
         }
         // Si ya pegaste la letra (sin tiempos), la IA solo la sincroniza: queda exacta.
-        val reference = lyrics?.takeIf { !it.synced }?.lines?.joinToString("\n") { it.text }
+        val reference = referenceText ?: lyrics?.takeIf { !it.synced }?.lines?.joinToString("\n") { it.text }
         scope.launch {
             lyricsStatus = LyricsStatus.Generating
             var listenStart = 0L
@@ -503,6 +503,7 @@ private fun PlayerApp() {
     }
     var pastingLyricsFor by remember { mutableStateOf<Song?>(null) }
     var exportingLyrics by remember { mutableStateOf(false) }
+    var askSyncText by remember { mutableStateOf<String?>(null) }
     var copyingLyrics by remember { mutableStateOf(false) }
 
     fun lrcFileName(song: Song) =
@@ -540,6 +541,13 @@ private fun PlayerApp() {
             scope.launch {
                 val ok = withContext(Dispatchers.IO) { runCatching { LyricsStore.importFile(context, song.id, uri) }.isSuccess }
                 Toast.makeText(context, if (ok) "Letra agregada" else "No se pudo leer ese archivo", Toast.LENGTH_SHORT).show()
+                // Si el archivo no trae tiempos (.txt o letra normal), ofrecemos que la IA los ponga.
+                if (ok) {
+                    val imported = LyricsStore.readSaved(song.id)?.let { LyricsStore.parse(it) }
+                    if (imported != null && !imported.synced && song.id == currentSong?.id) {
+                        askSyncText = imported.lines.joinToString("\n") { it.text }
+                    }
+                }
             }
         }
     }
@@ -793,12 +801,23 @@ private fun PlayerApp() {
 
     pastingLyricsFor?.let { song ->
         PasteLyricsDialog(
-            onSave = { text ->
+            onSave = { text, sync ->
                 LyricsStore.saveText(context, song.id, text)
                 pastingLyricsFor = null
-                Toast.makeText(context, "Letra guardada", Toast.LENGTH_SHORT).show()
+                if (sync && song.id == currentSong?.id) {
+                    generateLyrics(referenceText = text) // la IA solo pone los tiempos a tu letra
+                } else {
+                    Toast.makeText(context, "Letra guardada", Toast.LENGTH_SHORT).show()
+                }
             },
             onDismiss = { pastingLyricsFor = null },
+        )
+    }
+
+    askSyncText?.let { text ->
+        AskSyncDialog(
+            onSync = { askSyncText = null; generateLyrics(referenceText = text) },
+            onDismiss = { askSyncText = null },
         )
     }
 

@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.rounded.FormatListBulleted
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -163,6 +164,7 @@ fun NowPlayingScreen(
     var shareFrom by remember { mutableStateOf<Int?>(null) }
     var choosingAnimation by remember { mutableStateOf(false) }
     var adjustingCover by remember { mutableStateOf(false) }
+    var deletingLyrics by remember { mutableStateOf(false) }
     var editingLyrics by remember { mutableStateOf(false) }
     val song = playback.song
     val cover = rememberArtwork(song, 1024)
@@ -385,6 +387,11 @@ fun NowPlayingScreen(
                         Text(song?.title.orEmpty(), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(song?.artist.orEmpty(), color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
+                    if (hasSavedLyrics) {
+                        IconButton(onClick = { deletingLyrics = true }) {
+                            Icon(Icons.Rounded.DeleteOutline, contentDescription = "Borrar letra", tint = Color.White.copy(alpha = 0.85f))
+                        }
+                    }
                     heart()
                     menu()
                 }
@@ -448,7 +455,7 @@ fun NowPlayingScreen(
                     onImportLyrics = onLoadLyricsFile,
                     onExportLyrics = onExportLyrics,
                     onPasteLyrics = onPasteLyrics,
-                    onRemoveLyrics = onRemoveLyrics,
+                    onRemoveLyrics = { deletingLyrics = true },
                 ),
                 onDismiss = { menuOpen = false },
             )
@@ -461,6 +468,12 @@ fun NowPlayingScreen(
                 onPlayPause = onPlayPause,
                 onSave = { onSaveLyrics(it); editingLyrics = false },
                 onCancel = { editingLyrics = false },
+            )
+        }
+        if (deletingLyrics) {
+            ConfirmDeleteLyricsDialog(
+                onConfirm = { deletingLyrics = false; onRemoveLyrics() },
+                onDismiss = { deletingLyrics = false },
             )
         }
         if (adjustingCover) {
