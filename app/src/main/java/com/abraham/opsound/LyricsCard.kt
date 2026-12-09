@@ -72,14 +72,8 @@ object LyricsCard {
         val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = LinearGradient(0f, 0f, 0f, h.toFloat(), bgTop, bgBottom, Shader.TileMode.CLAMP) }
         c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), bg)
         if (style == CardStyle.COVER && soft != null) {
-            // Portada muy difuminada que cubre TODA la historia (sin franjas ni cortes).
-            val side = minOf(soft.width, soft.height)
-            val square = Bitmap.createBitmap(soft, (soft.width - side) / 2, (soft.height - side) / 2, side, side)
-            var blurred = Bitmap.createScaledBitmap(square, 20, 20, true)
-            // Varias pasadas de agrandado suave: el difuminado queda liso, sin cuadritos.
-            for (size in listOf(60, 180, 540)) blurred = Bitmap.createScaledBitmap(blurred, size, size, true)
-            val cover = RectF((w - h) / 2f, 0f, (w + h) / 2f, h.toFloat()) // cuadro del alto de la historia, centrado
-            c.drawBitmap(blurred, null, cover, Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
+            // Portada difuminada en ALTA calidad que cubre TODA la historia (sin franjas ni cuadritos).
+            c.drawBitmap(blurredBackground(soft, h), (w - h) / 2f, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
             // Velo oscuro suave para que la letra se lea bien.
             c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), Paint().apply {
                 shader = LinearGradient(
@@ -146,6 +140,129 @@ object LyricsCard {
         val brand = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = ColorUtils.setAlphaComponent(textColor, 170); typeface = bold; textSize = 34f }
         c.drawText("♪ Abraham CT Music", left + pad, card.bottom - pad, brand)
         return out
+    }
+
+    /**
+     * Fondo difuminado de alta calidad: desenfoque gaussiano real (stack blur en varias pasadas)
+     * sobre una copia mediana de la portada, colores un poco más vivos, agrandado suave en
+     * dos pasos y un grano finísimo que evita las "franjas" de color en los degradados.
+     */
+    private fun blurredBackground(src: Bitmap, size: Int): Bitmap {
+        val side = minOf(src.width, src.height)
+        val square = Bitmap.createBitmap(src, (src.width - side) / 2, (src.height - side) / 2, side, side)
+        val work = 360
+        val small = Bitmap.createScaledBitmap(square, work, work, true).copy(Bitmap.Config.ARGB_8888, true)
+        val px = IntArray(work * work)
+        small.getPixels(px, 0, work, 0, 0, work, work)
+        repeat(3) { stackBlur(px, work, work, 28) } // 3 pasadas ≈ gaussiano liso
+        small.setPixels(px, 0, work, 0, 0, work, work)
+
+        // Agrandado en dos pasos con filtro: queda suave, sin cuadritos.
+        val mid = Bitmap.createScaledBitmap(small, size / 2, size / 2, true)
+        val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val oc = Canvas(out)
+        val sat = android.graphics.ColorMatrix().apply { setSaturation(1.25f) }
+        oc.drawBitmap(mid, null, RectF(0f, 0f, size.toFloat(), size.toFloat()), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG).apply {
+            colorFilter = android.graphics.ColorMatrixColorFilter(sat)
+        })
+
+        // Grano finísimo (casi invisible) para que no se vean escalones de color.
+        val n = 128
+        val noise = IntArray(n * n)
+        val rnd = java.util.Random(7)
+        for (i in noise.indices) {
+            val v = rnd.nextInt(256)
+            noise[i] = Color.argb(7, v, v, v)
+        }
+        val tile = Bitmap.createBitmap(noise, n, n, Bitmap.Config.ARGB_8888)
+        oc.drawRect(0f, 0f, size.toFloat(), size.toFloat(), Paint().apply {
+            shader = android.graphics.BitmapShader(tile, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
+        })
+        return out
+    }
+
+    /** Stack blur (Mario Klingemann): desenfoque casi gaussiano y rápido, horizontal + vertical. */
+    private fun stackBlur(pix: IntArray, w: Int, h: Int, radius: Int) {
+        val wm = w - 1
+        val hm = h - 1
+        val div = radius + radius + 1
+        val r = IntArray(w * h); val g = IntArray(w * h); val b = IntArray(w * h)
+        val vmin = IntArray(maxOf(w, h))
+        var divsum = (div + 1) shr 1
+        divsum *= divsum
+        val dv = IntArray(256 * divsum) { it / divsum }
+        val stack = Array(div) { IntArray(3) }
+        val r1 = radius + 1
+        var yi = 0
+        var yw = 0
+        for (y in 0 until h) {
+            var rinsum = 0; var ginsum = 0; var binsum = 0
+            var routsum = 0; var goutsum = 0; var boutsum = 0
+            var rsum = 0; var gsum = 0; var bsum = 0
+            for (i in -radius..radius) {
+                val p = pix[yi + minOf(wm, maxOf(i, 0))]
+                val sir = stack[i + radius]
+                sir[0] = (p shr 16) and 0xff; sir[1] = (p shr 8) and 0xff; sir[2] = p and 0xff
+                val rbs = r1 - kotlin.math.abs(i)
+                rsum += sir[0] * rbs; gsum += sir[1] * rbs; bsum += sir[2] * rbs
+                if (i > 0) { rinsum += sir[0]; ginsum += sir[1]; binsum += sir[2] }
+                else { routsum += sir[0]; goutsum += sir[1]; boutsum += sir[2] }
+            }
+            var stackpointer = radius
+            for (x in 0 until w) {
+                r[yi] = dv[rsum]; g[yi] = dv[gsum]; b[yi] = dv[bsum]
+                rsum -= routsum; gsum -= goutsum; bsum -= boutsum
+                val stackstart = stackpointer - radius + div
+                var sir = stack[stackstart % div]
+                routsum -= sir[0]; goutsum -= sir[1]; boutsum -= sir[2]
+                if (y == 0) vmin[x] = minOf(x + radius + 1, wm)
+                val p = pix[yw + vmin[x]]
+                sir[0] = (p shr 16) and 0xff; sir[1] = (p shr 8) and 0xff; sir[2] = p and 0xff
+                rinsum += sir[0]; ginsum += sir[1]; binsum += sir[2]
+                rsum += rinsum; gsum += ginsum; bsum += binsum
+                stackpointer = (stackpointer + 1) % div
+                sir = stack[stackpointer % div]
+                routsum += sir[0]; goutsum += sir[1]; boutsum += sir[2]
+                rinsum -= sir[0]; ginsum -= sir[1]; binsum -= sir[2]
+                yi++
+            }
+            yw += w
+        }
+        for (x in 0 until w) {
+            var rinsum = 0; var ginsum = 0; var binsum = 0
+            var routsum = 0; var goutsum = 0; var boutsum = 0
+            var rsum = 0; var gsum = 0; var bsum = 0
+            var yp = -radius * w
+            for (i in -radius..radius) {
+                yi = maxOf(0, yp) + x
+                val sir = stack[i + radius]
+                sir[0] = r[yi]; sir[1] = g[yi]; sir[2] = b[yi]
+                val rbs = r1 - kotlin.math.abs(i)
+                rsum += r[yi] * rbs; gsum += g[yi] * rbs; bsum += b[yi] * rbs
+                if (i > 0) { rinsum += sir[0]; ginsum += sir[1]; binsum += sir[2] }
+                else { routsum += sir[0]; goutsum += sir[1]; boutsum += sir[2] }
+                if (i < hm) yp += w
+            }
+            yi = x
+            var stackpointer = radius
+            for (y in 0 until h) {
+                pix[yi] = (0xff shl 24) or (dv[rsum] shl 16) or (dv[gsum] shl 8) or dv[bsum]
+                rsum -= routsum; gsum -= goutsum; bsum -= boutsum
+                val stackstart = stackpointer - radius + div
+                var sir = stack[stackstart % div]
+                routsum -= sir[0]; goutsum -= sir[1]; boutsum -= sir[2]
+                if (x == 0) vmin[y] = minOf(y + r1, hm) * w
+                val p = x + vmin[y]
+                sir[0] = r[p]; sir[1] = g[p]; sir[2] = b[p]
+                rinsum += sir[0]; ginsum += sir[1]; binsum += sir[2]
+                rsum += rinsum; gsum += ginsum; bsum += binsum
+                stackpointer = (stackpointer + 1) % div
+                sir = stack[stackpointer]
+                routsum += sir[0]; goutsum += sir[1]; boutsum += sir[2]
+                rinsum -= sir[0]; ginsum -= sir[1]; binsum -= sir[2]
+                yi += w
+            }
+        }
     }
 
     private fun saveToCache(context: Context, bitmap: Bitmap): File {
