@@ -154,14 +154,14 @@ object LyricsCard {
         val small = Bitmap.createScaledBitmap(square, work, work, true).copy(Bitmap.Config.ARGB_8888, true)
         val px = IntArray(work * work)
         small.getPixels(px, 0, work, 0, 0, work, work)
-        repeat(3) { stackBlur(px, work, work, 28) } // 3 pasadas ≈ gaussiano liso
+        repeat(2) { stackBlur(px, work, work, 6) } // difuminado ligero: se sigue notando la portada
         small.setPixels(px, 0, work, 0, 0, work, work)
 
         // Agrandado en dos pasos con filtro: queda suave, sin cuadritos.
         val mid = Bitmap.createScaledBitmap(small, size / 2, size / 2, true)
         val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val oc = Canvas(out)
-        val sat = android.graphics.ColorMatrix().apply { setSaturation(1.25f) }
+        val sat = android.graphics.ColorMatrix().apply { setSaturation(1.2f) }
         oc.drawBitmap(mid, null, RectF(0f, 0f, size.toFloat(), size.toFloat()), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG).apply {
             colorFilter = android.graphics.ColorMatrixColorFilter(sat)
         })
