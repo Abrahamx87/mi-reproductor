@@ -96,7 +96,7 @@ controles abajo. Abraham **no usa Android Studio**: todo se programa aquí y Git
   «Archivos» y permite mandar varias canciones (en `clipData`). Lo usa la web Abraham CT Music.
 - **Actualizador propio** (`update/Updater.kt`, `UpdateWorker.kt`, `ui/UpdateDialog.kt`, `WhatsNew.kt`): descarga
   en segundo plano, instalación silenciosa (Android 12+), verificación SHA-256, descargas que se reanudan, aviso con
-  MB y velocidad, «Qué hay de nuevo» al abrir. Abraham confirmó que ya es «súper rápido».
+  MB y velocidad, «Qué hay de nuevo» al abrir. Abraham confirmó que ya es «súper rápido». Desde v1.0.41: vigilante que corta y reconecta si pasan 3 s sin datos (antes se quedaba trabado hasta 20 s, p. ej. en 60 %), velocidad medida en ventana de 2 s, hasta 8 intentos alternando jsDelivr/GitHub reanudando con Range, y una sola descarga a la vez (lock).
 
 ### Gustos de Abraham para esta app
 - Diseño limpio y profesional; si algo «se ve poco profesional» lo rehace. Cuando haya que elegir un estilo visual,

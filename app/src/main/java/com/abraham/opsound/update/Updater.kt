@@ -133,28 +133,34 @@ object Updater {
     }
 
     private class SlowDownload : Exception()
+    private val lock = Any()
 
     /**
      * Descarga el APK, avisando el progreso. Primero intenta el servidor rápido (jsDelivr);
      * si va lento o falla, cambia solo a GitHub. Si se corta, continúa donde iba.
      * Al terminar comprueba la huella SHA-256. (Llamar fuera del hilo principal.)
      */
-    fun download(context: Context, info: UpdateInfo, onProgress: (DownloadProgress) -> Unit): File {
+    fun download(context: Context, info: UpdateInfo, onProgress: (DownloadProgress) -> Unit): File { synchronized(lock) {
+        // Solo una descarga a la vez (la de segundo plano y la de "Actualizar" no se pisan).
         readyApk(context, info)?.let { return it }
         cleanOld(context, info.versionCode)
         val part = partFile(context, info)
         val urls = listOfNotNull(info.mirrorUrl, info.apkUrl)
         var lastError: Exception? = null
         var downloaded = false
-        for ((i, url) in urls.withIndex()) {
-            try {
-                downloadFrom(url, part, info.sizeBytes, abortIfSlow = i < urls.lastIndex, onProgress = onProgress)
-                downloaded = true
-                break
-            } catch (e: SlowDownload) {
-                // Este servidor va lento: probamos el otro (lo ya descargado se aprovecha).
-            } catch (e: Exception) {
-                lastError = e
+        run {
+            // Hasta 8 intentos alternando servidores; cada intento continúa donde se quedó el anterior.
+            for (attempt in 0 until 8) {
+                val url = urls[attempt % urls.size]
+                try {
+                    downloadFrom(url, part, info.sizeBytes, abortIfSlow = attempt < 6 && urls.size > 1, onProgress = onProgress)
+                    downloaded = true
+                    break
+                } catch (e: SlowDownload) {
+                    // Se trabó o va lento: cambiamos de servidor al instante (lo ya bajado se aprovecha).
+                } catch (e: Exception) {
+                    lastError = e
+                }
             }
         }
         if (!downloaded) throw lastError ?: UpdateException("No se pudo descargar la actualización")
@@ -170,7 +176,7 @@ object Updater {
         val ready = readyFile(context, info)
         if (!part.renameTo(ready)) throw UpdateException("No se pudo preparar la actualización")
         return ready
-    }
+    } }
 
     private fun downloadFrom(
         url: String,
@@ -200,25 +206,51 @@ object Updater {
             val started = System.nanoTime()
             var lastReport = 0L
             var done = already
-            conn.inputStream.use { input ->
-                FileOutputStream(part, append).buffered(256 * 1024).use { output ->
-                    val buffer = ByteArray(128 * 1024)
-                    while (true) {
-                        val read = input.read(buffer)
-                        if (read < 0) break
-                        output.write(buffer, 0, read)
-                        done += read
-                        val now = System.nanoTime()
-                        val elapsed = (now - started) / 1_000_000_000.0
-                        val speed = if (elapsed > 0.2) ((done - already) / elapsed).toLong() else 0L
-                        if (now - lastReport > 80_000_000L) { // máximo ~12 veces por segundo
-                            onProgress(DownloadProgress(done, total, speed))
-                            lastReport = now
+            // Vigilante: si pasan 3 s sin que llegue ni un byte, cortamos y reconectamos (no esperamos 20 s).
+            val lastByte = java.util.concurrent.atomic.AtomicLong(System.nanoTime())
+            val finished = java.util.concurrent.atomic.AtomicBoolean(false)
+            val stalled = java.util.concurrent.atomic.AtomicBoolean(false)
+            val watchdog = Thread {
+                while (!finished.get()) {
+                    try { Thread.sleep(500) } catch (_: InterruptedException) { break }
+                    if (!finished.get() && System.nanoTime() - lastByte.get() > 3_000_000_000L) { stalled.set(true); conn.disconnect(); break }
+                }
+            }.apply { isDaemon = true; start() }
+            // Velocidad de los últimos ~2 s (no el promedio desde el inicio).
+            var windowStart = started
+            var windowBytes = 0L
+            var recentSpeed = 0L
+            try {
+                conn.inputStream.use { input ->
+                    FileOutputStream(part, append).use { output ->
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read < 0) break
+                            output.write(buffer, 0, read)
+                            done += read
+                            windowBytes += read
+                            val now = System.nanoTime()
+                            lastByte.set(now)
+                            if (now - windowStart > 2_000_000_000L) {
+                                recentSpeed = windowBytes * 1_000_000_000L / (now - windowStart)
+                                windowStart = now; windowBytes = 0
+                            }
+                            if (now - lastReport > 80_000_000L) { // máximo ~12 veces por segundo
+                                onProgress(DownloadProgress(done, total, recentSpeed))
+                                lastReport = now
+                            }
+                            // Si tras 4 s va a menos de ~150 KB/s, este servidor está lento.
+                            val elapsed = (now - started) / 1_000_000_000.0
+                            if (abortIfSlow && elapsed > 4 && recentSpeed in 1 until 150_000) throw SlowDownload()
                         }
-                        // Si después de 4 s va a menos de ~120 KB/s, este servidor está lento.
-                        if (abortIfSlow && elapsed > 4 && speed < 120_000) throw SlowDownload()
                     }
                 }
+            } catch (e: java.io.IOException) {
+                if (stalled.get()) throw SlowDownload() else throw e
+            } finally {
+                finished.set(true)
+                watchdog.interrupt()
             }
             if (expectedSize > 0 && done < expectedSize) throw UpdateException("La descarga quedó incompleta. Toca Reintentar y continuará donde se quedó.")
             onProgress(DownloadProgress(done, total, 0))
