@@ -84,7 +84,7 @@ controles abajo. Abraham **no usa Android Studio**: todo se programa aquí y Git
   con barras a los lados). «Ajustar portada» por canción (formato + zoom 1.0×–1.3×, se guarda).
 - Animaciones de portada (Viva, Respirar, 3D, Vinilo, Aurora, Nieve, Sorpresa, Ninguna) — `LivingCover.kt`.
 - Letras estilo Apple Music a pantalla completa con resaltado por palabra (karaoke) y puntitos en instrumentales
-  (`LyricsView.kt`); búsqueda automática en LRCLIB (`OnlineLyrics.kt`); letras con IA vía **Deepgram** (la clave la
+  (`LyricsView.kt`); búsqueda automática en 4 proveedores gratis a la vez (`LyricsProviders.kt`): Apple Music vía API de Zarz-LRC (`api.zarz.moe/apple-music/lyrics?id=<trackId de iTunes>`, tiempos por palabra), LRCLIB, NetEase y Kugou; gana palabra-por-palabra > sincronizada > normal, filtrando por título y duración (±6 s); letras con IA vía **Deepgram** (la clave la
   pone Abraham en Ajustes, se guarda en el celular; se mezclan dos modelos para llenar huecos); «pegar letra + IA solo
   pone los tiempos» (`LyricsAligner.kt`); editor de letra, borrar letra, importar/exportar `.lrc`, copiar letra
   entre canciones; avance de la IA en vivo (subida %, tiempo restante que aprende, tiempo transcurrido).
@@ -104,7 +104,7 @@ controles abajo. Abraham **no usa Android Studio**: todo se programa aquí y Git
 - Fluidez a 120 Hz; nada de tirones ni cuadritos en desenfoques.
 
 ### Estado y pendientes
-- Al día: lo último publicado fue el ajuste del fondo de la letra compartida (menos difuminado).
+- Al día: lo último publicado fue la búsqueda de letras en 4 proveedores (28 dic 2026). Probado desde el servidor: Zarz/Apple, LRCLIB, NetEase y Kugou responden; la búsqueda de iTunes da 403 desde el servidor (en el celular debería funcionar, sin probar en celular real). Musixmatch se descartó: devuelve letras falsas a clientes no oficiales.
 - No hay pendientes abiertos acordados. Ideas que Abraham ha mencionado: que Opsound siga siendo el selector de
   canciones para sus otras apps (Arcadia, Exynos, la web).
 - Ramas viejas `selector-de-canciones` y `varias-canciones` ya se fusionaron (PR #1 y #2).

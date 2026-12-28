@@ -428,10 +428,10 @@ private fun PlayerApp() {
         // Sin letra guardada: la buscamos sola en internet (una vez por canción).
         if (store.autoLyrics && !store.lyricsNotFound(song.id)) {
             lyricsStatus = LyricsStatus.Searching
-            val result = withContext(Dispatchers.IO) { runCatching { OnlineLyrics.searchLrclib(song) } }
+            val result = withContext(Dispatchers.IO) { runCatching { OnlineLyrics.searchOnline(song) } }
             val found = result.getOrNull()
             when {
-                found != null -> LyricsStore.saveText(context, song.id, found) // recarga sola
+                found != null -> LyricsStore.saveText(context, song.id, found.text) // recarga sola
                 result.isSuccess -> { store.markLyricsNotFound(song.id); lyricsStatus = LyricsStatus.Idle }
                 else -> lyricsStatus = LyricsStatus.Idle // sin internet: se intenta otro día
             }
@@ -442,11 +442,11 @@ private fun PlayerApp() {
         val song = currentSong ?: return
         scope.launch {
             lyricsStatus = LyricsStatus.Searching
-            val result = withContext(Dispatchers.IO) { runCatching { OnlineLyrics.searchLrclib(song) } }
+            val result = withContext(Dispatchers.IO) { runCatching { OnlineLyrics.searchOnline(song) } }
             val found = result.getOrNull()
             if (found != null) {
-                LyricsStore.saveText(context, song.id, found)
-                Toast.makeText(context, "Letra encontrada 🎤", Toast.LENGTH_SHORT).show()
+                LyricsStore.saveText(context, song.id, found.text)
+                Toast.makeText(context, "Letra encontrada en ${found.source} 🎤", Toast.LENGTH_SHORT).show()
             } else {
                 lyricsStatus = LyricsStatus.Failed(
                     if (result.isFailure) "No hay conexión a internet." else "No encontré esta letra en internet. Prueba con la IA ✨"

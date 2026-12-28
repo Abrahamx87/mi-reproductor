@@ -12,7 +12,7 @@ import kotlin.concurrent.thread
 
 /**
  * Letras desde internet:
- *  - LRCLIB (lrclib.net): base gratis de letras sincronizadas de canciones conocidas.
+ *  - Varios proveedores gratis (LyricsProviders): Apple Music, LRCLIB, NetEase y Kugou.
  *  - IA (Whisper en Groq): escucha la canción y escribe la letra con tiempos por palabra.
  * Todo se llama fuera del hilo principal.
  */
@@ -67,6 +67,9 @@ object OnlineLyrics {
             conn.disconnect()
         }
     }
+
+    /** Busca en todos los proveedores gratis a la vez (Apple Music, LRCLIB, NetEase, Kugou). */
+    fun searchOnline(song: Song): FoundLyrics? = LyricsProviders.search(song, ::clean)
 
     /** Busca la letra en LRCLIB. Regresa texto LRC (sincronizado) o letra normal; null si no existe. */
     fun searchLrclib(song: Song): String? {

@@ -91,10 +91,10 @@ class OpsoundStore(context: Context) {
     }
 
     /** Canciones que ya se buscaron en internet sin éxito (para no buscarlas cada vez). */
-    fun lyricsNotFound(songId: Long) = prefs.getStringSet("lyrics_not_found", emptySet())!!.contains(songId.toString())
+    fun lyricsNotFound(songId: Long) = prefs.getStringSet("lyrics_not_found_v2", emptySet())!!.contains(songId.toString())
     fun markLyricsNotFound(songId: Long) {
-        val set = prefs.getStringSet("lyrics_not_found", emptySet())!!.toMutableSet().apply { add(songId.toString()) }
-        prefs.edit().putStringSet("lyrics_not_found", set).apply()
+        val set = prefs.getStringSet("lyrics_not_found_v2", emptySet())!!.toMutableSet().apply { add(songId.toString()) }
+        prefs.edit().putStringSet("lyrics_not_found_v2", set).apply()
     }
 
     // ── Ajustes de portada

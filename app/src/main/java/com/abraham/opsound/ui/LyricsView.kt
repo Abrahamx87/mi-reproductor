@@ -347,7 +347,7 @@ private fun EmptyLyrics(
             LyricsStatus.Searching -> {
                 CircularProgressIndicator(color = Accent)
                 Spacer(Modifier.height(16.dp))
-                Text("Buscando la letra en internet…", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+                Text("Buscando en Apple Music, LRCLIB, NetEase y Kugou…", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
             }
             else -> {
                 Text("Esta canción aún no tiene letra", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
@@ -356,7 +356,7 @@ private fun EmptyLyrics(
                     Text(status.message, color = Color.White.copy(alpha = 0.65f), fontSize = 14.sp, textAlign = TextAlign.Center)
                 }
                 Spacer(Modifier.height(20.dp))
-                LyricsAction(Icons.Rounded.Language, "Buscar en internet", "Letras sincronizadas de canciones conocidas", onSearchOnline)
+                LyricsAction(Icons.Rounded.Language, "Buscar en internet", "Apple Music, LRCLIB, NetEase y Kugou (gratis)", onSearchOnline)
                 LyricsAction(
                     Icons.Rounded.AutoAwesome, "Generar con IA",
                     if (hasAiKey) "La IA escucha la canción y la sincroniza palabra por palabra" else "Primero pon tu clave gratis en Ajustes",

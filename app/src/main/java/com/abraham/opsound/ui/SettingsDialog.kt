@@ -75,7 +75,7 @@ fun SettingsDialog(store: OpsoundStore, onDismiss: () -> Unit) {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 SettingSwitch(
                     "Buscar letras automáticamente",
-                    "Al poner una canción sin letra, Opsound la busca sola en internet (LRCLIB).",
+                    "Al poner una canción sin letra, Opsound la busca sola en internet (Apple Music, LRCLIB, NetEase y Kugou).",
                     store.autoLyrics,
                 ) { store.changeAutoLyrics(it) }
                 SettingSwitch(
